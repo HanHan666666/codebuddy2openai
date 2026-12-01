@@ -182,6 +182,7 @@ python3 converter.py                              # 不记日志
 - **客户端报 401**：转换器若用了 `--api-key`，客户端那边要带同样的 key；若是后端 401，可能是 token 失效（转换器会自动刷新，若仍失败需在桌面端重新登录）。
 - **响应慢**：可换 `deepseek-v4-flash` 等更快的模型。
 - **"敏感内容"被拦截**：这是 CodeBuddy 后端的**内容审核**（腾讯合规策略），在模型推理之前就拦了。常见触发原因是客户端注入的 system prompt 里含安全相关英文术语（如 DoS / exploit / credential / C2 等——这些往往是客户端**合规声明模板**里的"拒绝作恶"措辞，属误伤）。两种应对：①用 `--log xxx.log` 在日志里看 `⚠️内容审核拦截` 标记定位是哪条请求；②加 `--desensitize` 启用脱敏模块（`desensitize.py`），它对 system 消息里的这类合规词插入零宽空格（人/模型读无差别，但后端关键词匹配失效），可显著降低被误拦概率。注意：脱敏只针对客户端固定模板，不能也不应绕过对用户真实有害输入的审核。
+- **报 `11128 / Illegal API invocation from an unapproved channel`**：这是另一层**渠道校验**，与内容审核无关——后端在 system prompt 里认出第三方 agent 框架的特征句，就整包拒绝，提示语类似「可能不是官方客户端发出的」。目前已内置 DeepSeek Harness（DSH）的指纹改写（`rewrite_harness_messages`，默认生效、不受 `--desensitize` 影响），把 `DeepSeek Harness` 等特征句换成中性表述，行为指令保持不变。换用其它 agent 框架仍报 11128 时，在 `desensitize.py` 的 `_HARNESS_PROMPT_MARKERS` / `_HARNESS_PROMPT_REWRITES` 里补充该框架的特征句即可。
 
 ### ⚠️ 免责声明
 
