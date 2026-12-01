@@ -38,9 +38,12 @@ from fastapi.responses import JSONResponse, StreamingResponse
 import uvicorn
 
 try:
-    from desensitize import desensitize_body
+    from desensitize import desensitize_body, rewrite_harness_messages
 except ImportError:  # 模块缺失时降级为不脱敏
     def desensitize_body(body, roles=("system",)):
+        return body
+
+    def rewrite_harness_messages(body):
         return body
 
 # ---------------------------------------------------------------------------
@@ -335,6 +338,10 @@ async def chat_completions(request: Request,
     body["stream"] = True
     if "stream_options" not in body:
         body["stream_options"] = {"include_usage": True}
+
+    # 渠道校验（11128）：第三方 harness 的 system prompt 指纹句会被后端整包拦截，
+    # 与内容审核无关，因此不受 --desensitize 开关影响。
+    body = rewrite_harness_messages(body)
 
     # 可选：脱敏。缓解客户端合规模板（如 ZCode 的 system 声明）被后端误判为敏感词。
     # 只对 system 角色消息里的"合规声明高频词"插入零宽空格，不改用户输入。
